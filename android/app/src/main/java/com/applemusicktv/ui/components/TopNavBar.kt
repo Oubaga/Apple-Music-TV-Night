@@ -26,6 +26,10 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -104,23 +108,44 @@ fun TopNavBar(
     val shape = RoundedCornerShape(50)
     val tabBounds = remember { mutableStateMapOf<TopNavTab, Rect>() }
     var avatarFocused by remember { mutableStateOf(false) }
+    var nightFocused by remember { mutableStateOf(false) }
+    var nightBounds by remember { mutableStateOf<Rect?>(null) }
     var capsuleOrigin by remember { mutableStateOf(Offset.Zero) }
     val selectedTarget = tabBounds[selected]?.let { rect ->
         Rect(rect.left - capsuleOrigin.x, rect.top - capsuleOrigin.y,
             rect.right - capsuleOrigin.x, rect.bottom - capsuleOrigin.y)
     }
+    val nightTarget = remember(nightBounds, capsuleOrigin) {
+        nightBounds?.let { rect -> capsuleOrigin.takeIf { it != Offset.Zero }?.let {
+            Rect(rect.left - it.x, rect.top - it.y, rect.right - it.x, rect.bottom - it.y)
+        } }
+    }
+    // 焦点可能停在胶囊里的月亮按钮上，这时白底要滑动过去而不是直接出现在别处。
+    val pillTarget = if (nightFocused) nightTarget else selectedTarget
     val pillX = remember { Animatable(0f) }; val pillY = remember { Animatable(0f) }
     val pillWidth = remember { Animatable(0f) }; val pillHeight = remember { Animatable(0f) }
     var pillReady by remember { mutableStateOf(false) }
-    LaunchedEffect(selectedTarget, selected) {
+    // Keyed on "where the pill should sit" rather than on the raw rect: bounds arrive one frame
+    // after layout, and re-keying on them would restart (and shorten) the slide.
+    val pillKind = when {
+        avatarFocused -> "avatar"
+        nightFocused -> "night"
+        else -> "tab:${selected.name}"
+    }
+    LaunchedEffect(pillKind) {
+        if (pillKind == "avatar") return@LaunchedEffect
+        val rect = withTimeoutOrNull(400L) {
+            snapshotFlow { pillTarget }.filterNotNull().first()
+        } ?: return@LaunchedEffect
+        val targetTab = if (nightFocused) TopNavTab.Search else selected
         val previousTab = pillTab
-        pillTab = selected
-        val rect = selectedTarget ?: return@LaunchedEffect
+        pillTab = targetTab
         if (!pillReady) {
             pillX.snapTo(rect.left); pillY.snapTo(rect.top)
             pillWidth.snapTo(rect.width); pillHeight.snapTo(rect.height); pillReady = true
         } else coroutineScope {
-            val duration = com.applemusicktv.ui.navigation.TabMotion.selectionDuration(previousTab, selected)
+            // 与标签之间切换用同一条规则，月亮按钮不再另算一套时长。
+            val duration = com.applemusicktv.ui.navigation.TabMotion.selectionDuration(previousTab, targetTab)
             val motion = tween<Float>(duration, easing = com.applemusicktv.ui.navigation.TabMotion.easing)
             launch { pillX.animateTo(rect.left, motion) }; launch { pillY.animateTo(rect.top, motion) }
             launch { pillWidth.animateTo(rect.width, motion) }; launch { pillHeight.animateTo(rect.height, motion) }
@@ -156,7 +181,7 @@ fun TopNavBar(
                 .onGloballyPositioned { capsuleOrigin = it.positionInWindow() }) {
                 // A single white pill represents both keyboard focus and selection.
                 Canvas(Modifier.matchParentSize()) {
-                    if (selectedTarget != null && pillReady) {
+                    if (pillTarget != null && pillReady && !avatarFocused) {
                         val origin = Offset(pillX.value, pillY.value)
                         val pillSize = Size(pillWidth.value, pillHeight.value)
                         drawRoundRect(com.applemusicktv.ui.theme.AppPalette.adaptive(Color.White, Color(0xFF48484D)), topLeft = origin, size = pillSize,
@@ -180,7 +205,7 @@ fun TopNavBar(
                                 com.applemusicktv.ui.navigation.TabMotion.selectionDuration(initialState, targetState),
                                 easing = com.applemusicktv.ui.navigation.TabMotion.easing) },
                             label = "tabInk:${tab.name}",
-                        ) { target -> if (target == tab) com.applemusicktv.ui.theme.AppPalette.adaptive(Color(0xFFFA233B), Color(0xFFFF6B78)) else com.applemusicktv.ui.theme.AppPalette.adaptive(Color(0xFF3C3C43), Color(0xFFE3E3E8)) }
+                        ) { target -> if (target == tab && !nightFocused && !avatarFocused) com.applemusicktv.ui.theme.AppPalette.adaptive(Color(0xFFFA233B), Color(0xFFFF6B78)) else com.applemusicktv.ui.theme.AppPalette.adaptive(Color(0xFF3C3C43), Color(0xFFE3E3E8)) }
                         Row(Modifier.focusRequester(tabFocus.getValue(tab))
                             .onGloballyPositioned {
                                 val at = it.positionInWindow()
@@ -213,11 +238,15 @@ fun TopNavBar(
                     // shell fades between levels instead of snapping.
                     val nightCtx = LocalContext.current
                     val nightLevel = com.applemusicktv.ui.theme.AppPalette.nightDim
-                    var nightFocused by remember { mutableStateOf(false) }
                     val nightInk =
-                        if (nightLevel > 0) com.applemusicktv.ui.theme.AppPalette.accent
+                        if (nightFocused || nightLevel > 0) com.applemusicktv.ui.theme.AppPalette.accent
                         else com.applemusicktv.ui.theme.AppPalette.adaptive(Color(0xFF3C3C43), Color(0xFFE3E3E8))
                     Row(Modifier.focusRequester(nightFocus)
+                        .onGloballyPositioned {
+                            val at = it.positionInWindow()
+                            val bounds = Rect(at.x, at.y, at.x + it.size.width, at.y + it.size.height)
+                            if (nightBounds != bounds) nightBounds = bounds
+                        }
                         .onFocusChanged { nightFocused = it.isFocused }
                         .focusProperties {
                             canFocus = focusEnabled
@@ -226,10 +255,6 @@ fun TopNavBar(
                             contentFocusRequester?.let { down = it }
                         }
                         .clip(shape)
-                        .border(
-                            if (nightFocused) 1.5.dp else 0.dp,
-                            if (nightFocused) com.applemusicktv.ui.theme.AppPalette.accent else Color.Transparent,
-                            shape)
                         .selectable(false, role = Role.Button,
                             interactionSource = remember { MutableInteractionSource() }, indication = null,
                             onClick = {
@@ -238,11 +263,10 @@ fun TopNavBar(
                                 com.applemusicktv.ui.theme.AppPalette.setNightDim(nightCtx, next)
                             })
                         .semantics { contentDescription = tr(R.string.night_dimming) }
-                        .heightIn(min = 40.dp).padding(horizontal = 14.dp),
+                        .heightIn(min = 40.dp).padding(horizontal = 16.dp),
                         horizontalArrangement = Arrangement.spacedBy(5.dp),
                         verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Glyph.MOON, size = 18.dp, color = nightInk)
-                        Text("$nightLevel", color = nightInk, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        Icon(Glyph.MOON, size = 19.dp, color = nightInk)
                     }
                 }
             }

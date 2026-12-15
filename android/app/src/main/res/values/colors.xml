@@ -1,1 +1,4 @@
-<resources><color name="startup_red">#F53540</color></resources>
+<resources>
+    <!-- 开屏底色：液态玻璃风格改为近黑，字标带彩虹色散。 -->
+    <color name="startup_red">#050507</color>
+</resources>

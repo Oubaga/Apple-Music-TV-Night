@@ -100,9 +100,6 @@ fun DevMenuScreen(
                     }
                 }
             }
-            Box(Modifier.returnToTabOnUp(if (state.hasMUT) onReturnToTab else null)) {
-                SettingsSection(tr(R.string.msg_186)) { LauncherIconSettings() }
-            }
             LanguageSettingsSection()
             AppearanceSettingsSection()
             SettingsSection(tr(R.string.playback_section)) {
@@ -269,45 +266,6 @@ fun DevMenuScreen(
     }
 }
 
-@OptIn(ExperimentalTvMaterial3Api::class)
-@Composable
-internal fun LauncherIconSettings() {
-    val context = LocalContext.current
-    val manager = remember(context) { com.applemusicktv.data.LauncherIconManager(context) }
-    var selected by remember { mutableStateOf(manager.current()) }
-    val shape = RoundedCornerShape(30.dp)
-    Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(tr(R.string.msg_234), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = com.applemusicktv.ui.theme.AppPalette.adaptive(Color(0xFF1D1D1F), Color(0xFFF5F5F7)))
-            Text(tr(R.string.msg_235), fontSize = 12.sp, lineHeight = 18.sp, color = com.applemusicktv.ui.theme.AppPalette.adaptive(Color(0xFF6E6E73), Color(0xFFB1B1B8)))
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            com.applemusicktv.data.LauncherIcon.values().forEach { icon ->
-                val chosen = selected == icon
-                val selectionBorder = Border(androidx.compose.foundation.BorderStroke(2.dp,
-                    if (chosen) com.applemusicktv.ui.theme.AppPalette.adaptive(Color(0xFFC7C7CC), Color(0xFF707078)) else Color.Transparent), shape = shape)
-                val focusBorder = Border(androidx.compose.foundation.BorderStroke(2.dp,
-                    com.applemusicktv.ui.theme.AppPalette.accent), shape = shape)
-                Surface(onClick = {
-                    runCatching { manager.select(icon) }.onSuccess { selected = manager.current() }
-                        .onFailure { android.widget.Toast.makeText(context, tr(R.string.msg_236), android.widget.Toast.LENGTH_SHORT).show() }
-                }, modifier = Modifier.size(96.dp).semantics {
-                    contentDescription = tr(R.string.msg_237, icon.title)
-                    this.selected = chosen
-                },
-                    shape = ClickableSurfaceDefaults.shape(shape),
-                    colors = ClickableSurfaceDefaults.colors(containerColor = Color.White, focusedContainerColor = Color.White),
-                    border = ClickableSurfaceDefaults.border(border = selectionBorder, focusedBorder = focusBorder),
-                    glow = ClickableSurfaceDefaults.glow(focusedGlow = Glow.None),
-                    scale = ClickableSurfaceDefaults.scale(focusedScale = 1f)) {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(icon.resource), null, Modifier.size(64.dp))
-                    }
-                }
-            }
-        }
-    }
-}
 
 @Composable
 internal fun ResetAppDialog(onDismiss: () -> Unit, onReset: () -> Unit) {
@@ -582,17 +540,22 @@ internal fun AppearanceSettingsSection() {
             tx("选择应用界面的显示模式", "Choose the app appearance"),
             { com.applemusicktv.ui.theme.AppPalette.setDark(ctx, !com.applemusicktv.ui.theme.AppPalette.isDark) },
             { com.applemusicktv.ui.theme.AppPalette.setDark(ctx, !com.applemusicktv.ui.theme.AppPalette.isDark) })
+        // 档位按“亮度”命名：高 = 最亮（压暗最少），低 = 最暗。内部 nightDim 越大越暗，所以两者相反。
+        val maxDim = com.applemusicktv.ui.theme.AppPalette.MAX_NIGHT_DIM
         val dim = com.applemusicktv.ui.theme.AppPalette.nightDim
         val dimLabel = when (dim) {
-            1 -> tx("低", "Low")
+            1 -> tx("高", "High")
             2 -> tx("中", "Medium")
-            3 -> tx("高", "High")
+            3 -> tx("低", "Low")
             else -> tx("关闭", "Off")
         }
-        Stepper(tx("夜间亮度", "Night dimming"), dimLabel,
+        // “−”变暗一档，“+”变亮一档，到头后循环（关闭 → 低 → 中 → 高 → 关闭）。
+        fun step(delta: Int) {
+            val next = ((dim + delta) % (maxDim + 1) + maxDim + 1) % (maxDim + 1)
+            com.applemusicktv.ui.theme.AppPalette.setNightDim(ctx, next)
+        }
+        Stepper(tx("夜间亮度", "Night brightness"), dimLabel,
             tx("整个软件统一压暗，含播放、搜索、浏览，晚上换歌不刺眼", "Dims the whole app — player, search and browse — for late-night use"),
-            { com.applemusicktv.ui.theme.AppPalette.setNightDim(ctx, dim - 1) },
-            { com.applemusicktv.ui.theme.AppPalette.setNightDim(ctx, dim + 1) },
-            decEnabled = dim > 0, incEnabled = dim < com.applemusicktv.ui.theme.AppPalette.MAX_NIGHT_DIM)
+            { step(1) }, { step(-1) })
     }
 }
