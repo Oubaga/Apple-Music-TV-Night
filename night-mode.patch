@@ -1,0 +1,277 @@
+diff --git a/android/app/build.gradle.kts b/android/app/build.gradle.kts
+index 63d28b9..92c7cf8 100644
+--- a/android/app/build.gradle.kts
++++ b/android/app/build.gradle.kts
+@@ -31,7 +31,7 @@ android {
+     compileSdk = 35
+ 
+     defaultConfig {
+-        applicationId = "com.applemusic.lavande"
++        applicationId = "com.applemusic.lavande.night"
+         minSdk = 23
+         targetSdk = 35
+         versionCode = releaseVersion.getProperty("versionCode").toInt()
+diff --git a/android/app/src/main/AndroidManifest.xml b/android/app/src/main/AndroidManifest.xml
+index 202b326..9085f81 100644
+--- a/android/app/src/main/AndroidManifest.xml
++++ b/android/app/src/main/AndroidManifest.xml
+@@ -15,7 +15,7 @@
+     <application
+         android:name=".AppleMusicApp"
+         android:allowBackup="false"
+-        android:label="Apple Music TV"
++        android:label="Apple Music TV 夜"
+         android:icon="@mipmap/ic_launcher"
+         android:banner="@drawable/banner"
+         android:theme="@style/Theme.AppleMusicTV"
+@@ -39,7 +39,7 @@
+         </activity>
+ 
+         <activity-alias android:name=".RedLauncher" android:targetActivity=".MainActivity"
+-            android:enabled="true" android:exported="true" android:label="Apple Music TV" android:icon="@mipmap/ic_launcher">
++            android:enabled="true" android:exported="true" android:label="Apple Music TV 夜" android:icon="@mipmap/ic_launcher">
+             <intent-filter>
+                 <action android:name="android.intent.action.MAIN" />
+                 <category android:name="android.intent.category.LAUNCHER" />
+@@ -48,7 +48,7 @@
+         </activity-alias>
+ 
+         <activity-alias android:name=".WhiteLauncher" android:targetActivity=".MainActivity"
+-            android:enabled="false" android:exported="true" android:label="Apple Music TV" android:icon="@mipmap/ic_launcher_white">
++            android:enabled="false" android:exported="true" android:label="Apple Music TV 夜" android:icon="@mipmap/ic_launcher_white">
+             <intent-filter>
+                 <action android:name="android.intent.action.MAIN" />
+                 <category android:name="android.intent.category.LAUNCHER" />
+diff --git a/android/app/src/main/java/com/applemusicktv/MainActivity.kt b/android/app/src/main/java/com/applemusicktv/MainActivity.kt
+index d53dc51..23d0d3b 100644
+--- a/android/app/src/main/java/com/applemusicktv/MainActivity.kt
++++ b/android/app/src/main/java/com/applemusicktv/MainActivity.kt
+@@ -46,6 +46,7 @@ class MainActivity : ComponentActivity() {
+             android.util.Log.i("BrandStartup", "Opaque runtime restored=$restored")
+         }
+         com.applemusicktv.ui.theme.AppPalette.load(applicationContext)
++        com.applemusicktv.ui.theme.AppPalette.loadNightDim(applicationContext)
+         setContent {
+             com.applemusicktv.ui.components.LargeScreenGate(onAccessChanged = ::updateWindowAccess) {
+                 com.applemusicktv.ui.components.StartupHost { ready ->
+diff --git a/android/app/src/main/java/com/applemusicktv/ui/AppShell.kt b/android/app/src/main/java/com/applemusicktv/ui/AppShell.kt
+index 4446d8e..3cef5dc 100644
+--- a/android/app/src/main/java/com/applemusicktv/ui/AppShell.kt
++++ b/android/app/src/main/java/com/applemusicktv/ui/AppShell.kt
+@@ -834,6 +834,21 @@ fun AppShell(modifier: Modifier = Modifier, onStartupReady: () -> Unit = {}) {
+         }
+         }
+ 
++        // Night dimming: ONE veil over every page and the header, drawn last so nothing escapes it.
++        // Because it lives at the shell (not the player), switching from Now Playing to Search or
++        // Browse at night never flashes back to full brightness. It takes no focus and no input.
++        // The alpha is animated so stepping a level fades instead of snapping.
++        val nightVeil by androidx.compose.animation.core.animateFloatAsState(
++            targetValue = com.applemusicktv.ui.theme.AppPalette.nightDimAlpha,
++            animationSpec = androidx.compose.animation.core.tween(durationMillis = 650,
++                easing = androidx.compose.animation.core.FastOutSlowInEasing),
++            label = "nightVeil",
++        )
++        if (nightVeil > 0.002f) {
++            Box(Modifier.matchParentSize()
++                .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = nightVeil)))
++        }
++
+     }
+     } // CompositionLocalProvider(LocalMotionArtworkEnabled)
+     } // PageLayout
+diff --git a/android/app/src/main/java/com/applemusicktv/ui/components/TopNavBar.kt b/android/app/src/main/java/com/applemusicktv/ui/components/TopNavBar.kt
+index 21094f8..e8362cb 100644
+--- a/android/app/src/main/java/com/applemusicktv/ui/components/TopNavBar.kt
++++ b/android/app/src/main/java/com/applemusicktv/ui/components/TopNavBar.kt
+@@ -23,6 +23,7 @@ import androidx.compose.foundation.selection.selectable
+ import androidx.compose.foundation.selection.selectableGroup
+ import androidx.compose.ui.semantics.Role
+ import androidx.compose.foundation.layout.*
++import androidx.compose.foundation.shape.CircleShape
+ import androidx.compose.foundation.shape.RoundedCornerShape
+ import androidx.compose.runtime.*
+ import androidx.compose.ui.Alignment
+@@ -37,6 +38,7 @@ import androidx.compose.ui.graphics.graphicsLayer
+ import androidx.compose.ui.text.font.FontWeight
+ import androidx.compose.ui.semantics.semantics
+ import androidx.compose.ui.semantics.contentDescription
++import androidx.compose.ui.platform.LocalContext
+ import androidx.compose.ui.unit.dp
+ import androidx.compose.ui.unit.sp
+ import androidx.tv.material3.*
+@@ -95,6 +97,8 @@ fun TopNavBar(
+         tabFocusRequesters[it] ?: localTabFocus.getValue(it)
+     } }
+     val avatarFocus = tabFocus.getValue(TopNavTab.Dev)
++    // Declared before the capsule so the last tab's "right" can point at the night button.
++    val nightFocus = remember { FocusRequester() }
+     val visibleTabs = remember { listOf(TopNavTab.NowPlaying, TopNavTab.ListenNow, TopNavTab.Browse,
+         TopNavTab.Library, TopNavTab.Search) }
+     val shape = RoundedCornerShape(50)
+@@ -190,7 +194,7 @@ fun TopNavBar(
+                             .focusProperties {
+                                 canFocus = focusEnabled
+                                 left = if (index == 0) FocusRequester.Cancel else tabFocus.getValue(visibleTabs[index - 1])
+-                                right = if (index == visibleTabs.lastIndex) avatarFocus else tabFocus.getValue(visibleTabs[index + 1])
++                                right = if (index == visibleTabs.lastIndex) nightFocus else tabFocus.getValue(visibleTabs[index + 1])
+                                 contentFocusRequester?.let { down = it }
+                             }
+                             .clip(shape)
+@@ -204,6 +208,42 @@ fun TopNavBar(
+                             if (tab == TopNavTab.NowPlaying && isPlaying) EqBars(beatAnalyzer)
+                         }
+                     } }
++                    // Night dimming, inside the capsule so the header stays one tidy pill. It is the
++                    // last stop before the profile: press to cycle off → 1 → 2 → 3 → off, and the
++                    // shell fades between levels instead of snapping.
++                    val nightCtx = LocalContext.current
++                    val nightLevel = com.applemusicktv.ui.theme.AppPalette.nightDim
++                    var nightFocused by remember { mutableStateOf(false) }
++                    val nightInk =
++                        if (nightLevel > 0) com.applemusicktv.ui.theme.AppPalette.accent
++                        else com.applemusicktv.ui.theme.AppPalette.adaptive(Color(0xFF3C3C43), Color(0xFFE3E3E8))
++                    Row(Modifier.focusRequester(nightFocus)
++                        .onFocusChanged { nightFocused = it.isFocused }
++                        .focusProperties {
++                            canFocus = focusEnabled
++                            left = tabFocus.getValue(TopNavTab.Search)
++                            right = avatarFocus
++                            contentFocusRequester?.let { down = it }
++                        }
++                        .clip(shape)
++                        .border(
++                            if (nightFocused) 1.5.dp else 0.dp,
++                            if (nightFocused) com.applemusicktv.ui.theme.AppPalette.accent else Color.Transparent,
++                            shape)
++                        .selectable(false, role = Role.Button,
++                            interactionSource = remember { MutableInteractionSource() }, indication = null,
++                            onClick = {
++                                val next = (com.applemusicktv.ui.theme.AppPalette.nightDim + 1) %
++                                    (com.applemusicktv.ui.theme.AppPalette.MAX_NIGHT_DIM + 1)
++                                com.applemusicktv.ui.theme.AppPalette.setNightDim(nightCtx, next)
++                            })
++                        .semantics { contentDescription = tr(R.string.night_dimming) }
++                        .heightIn(min = 40.dp).padding(horizontal = 14.dp),
++                        horizontalArrangement = Arrangement.spacedBy(5.dp),
++                        verticalAlignment = Alignment.CenterVertically) {
++                        Icon(Glyph.MOON, size = 18.dp, color = nightInk)
++                        Text("$nightLevel", color = nightInk, fontSize = 14.sp, fontWeight = FontWeight.Bold)
++                    }
+                 }
+             }
+             Box(Modifier.focusRequester(avatarFocus)
+@@ -214,7 +254,7 @@ fun TopNavBar(
+                 }
+                 .focusProperties {
+                     canFocus = focusEnabled
+-                    left = tabFocus.getValue(TopNavTab.Search); right = FocusRequester.Cancel
++                    left = nightFocus; right = FocusRequester.Cancel
+                     contentFocusRequester?.let { down = it }
+                 }
+                 .graphicsLayer { scaleX = avatarScale; scaleY = avatarScale }
+diff --git a/android/app/src/main/java/com/applemusicktv/ui/screens/DevMenuScreen.kt b/android/app/src/main/java/com/applemusicktv/ui/screens/DevMenuScreen.kt
+index 053e5ee..bed4ded 100644
+--- a/android/app/src/main/java/com/applemusicktv/ui/screens/DevMenuScreen.kt
++++ b/android/app/src/main/java/com/applemusicktv/ui/screens/DevMenuScreen.kt
+@@ -582,5 +582,17 @@ internal fun AppearanceSettingsSection() {
+             tx("选择应用界面的显示模式", "Choose the app appearance"),
+             { com.applemusicktv.ui.theme.AppPalette.setDark(ctx, !com.applemusicktv.ui.theme.AppPalette.isDark) },
+             { com.applemusicktv.ui.theme.AppPalette.setDark(ctx, !com.applemusicktv.ui.theme.AppPalette.isDark) })
++        val dim = com.applemusicktv.ui.theme.AppPalette.nightDim
++        val dimLabel = when (dim) {
++            1 -> tx("低", "Low")
++            2 -> tx("中", "Medium")
++            3 -> tx("高", "High")
++            else -> tx("关闭", "Off")
++        }
++        Stepper(tx("夜间亮度", "Night dimming"), dimLabel,
++            tx("整个软件统一压暗，含播放、搜索、浏览，晚上换歌不刺眼", "Dims the whole app — player, search and browse — for late-night use"),
++            { com.applemusicktv.ui.theme.AppPalette.setNightDim(ctx, dim - 1) },
++            { com.applemusicktv.ui.theme.AppPalette.setNightDim(ctx, dim + 1) },
++            decEnabled = dim > 0, incEnabled = dim < com.applemusicktv.ui.theme.AppPalette.MAX_NIGHT_DIM)
+     }
+ }
+diff --git a/android/app/src/main/java/com/applemusicktv/ui/screens/NowPlayingScreen.kt b/android/app/src/main/java/com/applemusicktv/ui/screens/NowPlayingScreen.kt
+index 29861c2..145cf6a 100644
+--- a/android/app/src/main/java/com/applemusicktv/ui/screens/NowPlayingScreen.kt
++++ b/android/app/src/main/java/com/applemusicktv/ui/screens/NowPlayingScreen.kt
+@@ -404,6 +404,19 @@ fun NowPlayingScreen(
+                 modifier = Modifier.fillMaxSize(),
+             )
+         }
++        // Night dimming, player layer: the app-wide veil lives in AppShell; this one only sinks the
++        // fluid backdrop below the artwork and lyrics, so the picture stops glowing at night while
++        // the text above it keeps its contrast. Skipped on the album wall, which is artwork end to end.
++        // Animated like the shell veil so the two layers fade in step.
++        val nightBackdropAlpha by androidx.compose.animation.core.animateFloatAsState(
++            targetValue = com.applemusicktv.ui.theme.AppPalette.nightDimBackdropAlpha,
++            animationSpec = androidx.compose.animation.core.tween(durationMillis = 650,
++                easing = androidx.compose.animation.core.FastOutSlowInEasing),
++            label = "nightBackdrop",
++        )
++        if (nightBackdropAlpha > 0.002f && !albumWall) {
++            Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = nightBackdropAlpha)))
++        }
+         // Remount when switching orientation so the old split view cannot flash in portrait.
+         // Playback, queue, progress and chrome timing remain outside this presentation key.
+         key(forceFullScreenLyrics) {
+diff --git a/android/app/src/main/java/com/applemusicktv/ui/theme/AppPalette.kt b/android/app/src/main/java/com/applemusicktv/ui/theme/AppPalette.kt
+index 4635f62..ce4c8b0 100644
+--- a/android/app/src/main/java/com/applemusicktv/ui/theme/AppPalette.kt
++++ b/android/app/src/main/java/com/applemusicktv/ui/theme/AppPalette.kt
+@@ -16,6 +16,25 @@ object AppPalette {
+         isDark = enabled
+         context.getSharedPreferences("appearance", Context.MODE_PRIVATE).edit().putBoolean("dark", enabled).apply()
+     }
++    /**
++     * Night dimming: 0 = off, 1 = low, 2 = mid, 3 = high. One black veil is laid over the ENTIRE app
++     * (every page plus the header), so moving between the player, search and browse never flashes
++     * back to full brightness in a dark room. Independent of [isDark], which only restyles surfaces.
++     */
++    var nightDim by mutableStateOf(0)
++        private set
++    fun loadNightDim(context: Context) {
++        nightDim = context.getSharedPreferences("appearance", Context.MODE_PRIVATE).getInt("nightDim", 0).coerceIn(0, MAX_NIGHT_DIM)
++    }
++    fun setNightDim(context: Context, level: Int) {
++        nightDim = level.coerceIn(0, MAX_NIGHT_DIM)
++        context.getSharedPreferences("appearance", Context.MODE_PRIVATE).edit().putInt("nightDim", nightDim).apply()
++    }
++    const val MAX_NIGHT_DIM = 3
++    /** Black-veil alpha over the whole app. */
++    val nightDimAlpha: Float get() = when (nightDim) { 1 -> 0.35f; 2 -> 0.55f; 3 -> 0.72f; else -> 0f }
++    /** Extra veil for the player backdrop only, so the fluid picture sinks deeper than the text above it. */
++    val nightDimBackdropAlpha: Float get() = when (nightDim) { 1 -> 0.20f; 2 -> 0.34f; 3 -> 0.46f; else -> 0f }
+     fun adaptive(light: Color, dark: Color): Color = if (isDark) dark else light
+     val background get() = adaptive(Color.White, Color(0xFF101012))
+     val primary get() = adaptive(Color(0xFF1D1D1F), Color(0xFFF5F5F7))
+diff --git a/android/app/src/main/res/values-zh/strings.xml b/android/app/src/main/res/values-zh/strings.xml
+index 38926e9..6c0403a 100644
+--- a/android/app/src/main/res/values-zh/strings.xml
++++ b/android/app/src/main/res/values-zh/strings.xml
+@@ -330,4 +330,5 @@
+     <string name="phone_setup_starting">"正在启动手机配置服务…"</string>
+     <string name="phone_network_waiting">"正在获取局域网地址…"</string>
+     <string name="fluid_quality_high">高画质</string>
++    <string name="night_dimming" formatted="false">"夜间亮度"</string>
+ </resources>
+diff --git a/android/app/src/main/res/values/strings.xml b/android/app/src/main/res/values/strings.xml
+index 0f1ef19..c8ea7f0 100644
+--- a/android/app/src/main/res/values/strings.xml
++++ b/android/app/src/main/res/values/strings.xml
+@@ -330,4 +330,5 @@
+     <string name="phone_setup_starting">"Starting phone setup…"</string>
+     <string name="phone_network_waiting">"Getting a local network address…"</string>
+     <string name="fluid_quality_high">High quality</string>
++    <string name="night_dimming" formatted="false">"Night dimming"</string>
+ </resources>
+diff --git a/android/release-version.properties b/android/release-version.properties
+index 43c3210..945f212 100644
+--- a/android/release-version.properties
++++ b/android/release-version.properties
+@@ -1,3 +1,3 @@
+ channel=user
+-versionName=3.0-V84
++versionName=3.0-V84-night
+ versionCode=112
