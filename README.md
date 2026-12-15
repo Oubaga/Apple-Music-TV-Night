@@ -20,6 +20,28 @@
 
 ![Apple Music TV 在客厅大屏上的聆听体验 / Apple Music TV on a living-room screen](images/project/cover.avif)
 
+## 夜间亮度 / Night dimming
+
+晚上在大屏上换歌、搜索时，整块屏幕会晃眼。这个版本加了一层**全局**压暗：播放页、浏览、资料库、搜索页一起变暗，切换页面不会闪回全亮。
+
+![播放页夜间亮度开关对比](images/night/night-compare-player.png)
+
+四档亮度：
+
+![四档亮度对比](images/night/night-levels.png)
+
+入口在顶部胶囊栏最右侧，点一下循环 关 → 低 → 中 → 高 → 关，切换带 650 ms 渐变：
+
+![顶栏按钮位置](images/night/night-capsule.png)
+
+浏览页同样生效，所以从播放页返回去搜歌不会突然变亮：
+
+![浏览页对比](images/night/night-compare-browse.png)
+
+> 效果图为应用真实界面按各档不透明度（35% / 55% / 72%）叠加黑纱合成，与实际渲染一致；顶栏那张是标注图，实机按钮位置以你机器上的画面为准。
+
+---
+
 ## 中文
 
 **好音乐，无边界。** 无需 Apple TV，让喜欢的旋律在家里的 Android 大屏上响起。
