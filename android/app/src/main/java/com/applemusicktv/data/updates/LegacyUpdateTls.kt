@@ -15,7 +15,7 @@ import javax.net.ssl.X509TrustManager
 // Public SPKI hash verified against Let's Encrypt's published ISRG Root X2.
 // The server must supply the matching CA in its chain; no certificate or private key is bundled.
 private const val ISRG_ROOT_X2_SPKI = "diGVwiVYbubAI3RW4hB9xU8e/CH2GnkuvVFZE8zmgzI="
-private const val OFFICIAL_HOST = "applemusictv.pages.dev"
+private const val OFFICIAL_HOST = "amtv.oubaga.workers.dev"
 
 internal fun needsLegacyUpdateTls(url: String, sdk: Int): Boolean {
     val parsed = url.toHttpUrlOrNull() ?: return false

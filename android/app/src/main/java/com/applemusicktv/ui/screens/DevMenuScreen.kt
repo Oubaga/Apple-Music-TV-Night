@@ -186,16 +186,19 @@ fun DevMenuScreen(
                     else vm.checkUpdates(manual = true)
                 }
                 SettingDivider()
-                ActionSettingRow(tx("官网", "Official website"), "applemusictv.pages.dev") {
+                ActionSettingRow(tx("官网", "Official website"), OFFICIAL_WEBSITE_LABEL) {
                     openOfficialWebsite(ctx, english)
                 }
                 SettingDivider()
                 Column(Modifier.padding(horizontal = 20.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(tx("反馈与建议", "Feedback & suggestions"), fontSize = 14.sp, fontWeight = FontWeight.Bold,
                         color = com.applemusicktv.ui.theme.AppPalette.adaptive(Color(0xFF1D1D1F), Color(0xFFF5F5F7)))
-                    Text(tx("如有问题或建议，欢迎联系开发者：lavande.yongwei@gmail.com",
-                        "For questions or suggestions, please contact the developer: lavande.yongwei@gmail.com"),
+                    Text(tx("遇到问题或想提建议，点下面这一行去 GitHub 提 Issue，作者会看到。",
+                        "Found a bug or have a suggestion? Open an issue on GitHub and the author will see it."),
                         fontSize = 12.sp, lineHeight = 18.sp, color = com.applemusicktv.ui.theme.AppPalette.adaptive(Color(0xFF6E6E73), Color(0xFFB1B1B8)))
+                }
+                ActionSettingRow(tx("去 GitHub 提 Issue", "Open GitHub issue"), GITHUB_ISSUES_LABEL) {
+                    openFeedback(ctx, english)
                 }
             }
             SettingsSection(tr(R.string.msg_219)) {

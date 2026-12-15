@@ -36,7 +36,7 @@ android {
         targetSdk = 35
         versionCode = releaseVersion.getProperty("versionCode").toInt()
         versionName = releaseVersion.getProperty("versionName")
-        buildConfigField("String", "UPDATE_BASE_URL", "\"https://applemusictv.pages.dev\"")
+        buildConfigField("String", "UPDATE_BASE_URL", "\"https://amtv.oubaga.workers.dev\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Set your proxy server IP here
         // Proxy server URL. Set `proxyBaseUrl` in local.properties (gitignored)
