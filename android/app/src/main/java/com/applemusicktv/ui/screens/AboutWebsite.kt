@@ -6,8 +6,8 @@ import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 
-internal const val OFFICIAL_WEBSITE_URL = "https://amtv.oubaga.workers.dev"
-internal const val OFFICIAL_WEBSITE_LABEL = "amtv.oubaga.workers.dev"
+internal const val OFFICIAL_WEBSITE_URL = "https://amtvnight.pages.dev"
+internal const val OFFICIAL_WEBSITE_LABEL = "amtvnight.pages.dev"
 internal const val GITHUB_ISSUES_URL = "https://github.com/Oubaga/Apple-Music-TV-Night/issues"
 internal const val GITHUB_ISSUES_LABEL = "github.com/Oubaga/Apple-Music-TV-Night"
 
