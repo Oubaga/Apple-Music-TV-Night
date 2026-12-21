@@ -30,6 +30,21 @@ object AppPalette {
         nightDim = level.coerceIn(0, MAX_NIGHT_DIM)
         context.getSharedPreferences("appearance", Context.MODE_PRIVATE).edit().putInt("nightDim", nightDim).apply()
     }
+    /**
+     * 右上角常驻时钟。默认开启；关掉后壳层不再绘制时间，也不再为它预留安全边距。
+     */
+    var showClock by mutableStateOf(true)
+        private set
+    fun loadShowClock(context: Context) {
+        showClock = context.getSharedPreferences("appearance", Context.MODE_PRIVATE)
+            .getBoolean("showClock", true)
+    }
+    fun setShowClock(context: Context, enabled: Boolean) {
+        showClock = enabled
+        context.getSharedPreferences("appearance", Context.MODE_PRIVATE).edit()
+            .putBoolean("showClock", enabled).apply()
+    }
+
     const val MAX_NIGHT_DIM = 3
     /** Black-veil alpha over the whole app. */
     val nightDimAlpha: Float get() = when (nightDim) { 1 -> 0.35f; 2 -> 0.55f; 3 -> 0.72f; else -> 0f }

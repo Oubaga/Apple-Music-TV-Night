@@ -1,0 +1,64 @@
+name: Build APK
+
+# 云端编译夜间版 APK：手点一次，或推送 android/ 下的改动时自动跑。
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'android/**'
+      - '.github/workflows/android.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Build release APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:assembleRelease --no-daemon --stacktrace
+
+      - name: Collect APK
+        run: |
+          cd android
+          VER=$(grep '^versionName=' release-version.properties | cut -d= -f2)
+          TAG=$(echo "$VER" | cut -d- -f1)
+          mkdir -p ../dist
+          cp app/build/outputs/apk/release/app-release.apk "../dist/AppleMusicTV-V84-night-v${TAG}.apk"
+          {
+            echo "APK_TAG=$TAG"
+            echo "APK_NAME=AppleMusicTV-V84-night-v${TAG}.apk"
+          } >> "$GITHUB_ENV"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.APK_NAME }}
+          path: dist/*.apk
+          if-no-files-found: error
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.APK_TAG }}
+          name: v${{ env.APK_TAG }} 夜间版
+          files: dist/*.apk
+          make_latest: true
+          body: |
+            夜间亮度版，基于上游 V84。
+
+            本版新增：右上角常驻 24 小时时钟（设置 → 外观 → 顶部时钟 可关闭），
+            内容滑到顶栏下面时顶部渐隐——深色黑纱、浅色白纱，220ms 缓入。

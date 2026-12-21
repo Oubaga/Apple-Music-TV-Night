@@ -781,6 +781,11 @@ fun AppShell(modifier: Modifier = Modifier, onStartupReady: () -> Unit = {}) {
             }
         }
 
+        // 渐隐只在内容滑到顶栏下面时浮现（深色黑纱 / 浅色白纱），画在内容之上、顶栏之下。
+        com.applemusicktv.ui.components.TopScrim(
+            Modifier.align(Alignment.TopCenter), visible = !isOnNowPlaying
+        )
+
         // Keep pixels for the short exit, but disable focus/touch as soon as the player opens.
         AnimatedVisibility(visible = !isOnNowPlaying,
             modifier = Modifier.align(Alignment.TopCenter).motionInput(!isOnNowPlaying),
@@ -833,6 +838,12 @@ fun AppShell(modifier: Modifier = Modifier, onStartupReady: () -> Unit = {}) {
             )
         }
         }
+
+        // 右上角常驻时钟：挂在壳层而不是顶栏里，所以播放页、MV 全屏同样显示；
+        // 不参与焦点链、不接收点击。设置里可整体关闭（AppPalette.showClock）。
+        com.applemusicktv.ui.components.ClockOverlay(
+            Modifier.align(Alignment.TopEnd).padding(end = 32.dp, top = 31.dp)
+        )
 
         // Night dimming: ONE veil over every page and the header, drawn last so nothing escapes it.
         // Because it lives at the shell (not the player), switching from Now Playing to Search or

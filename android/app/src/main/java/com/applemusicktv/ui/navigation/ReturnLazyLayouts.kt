@@ -40,6 +40,8 @@ internal fun ReturnLazyColumn(
 ) {
     val page=LocalReturnPage.current;val path=LocalReturnPath.current;val id=currentCompositeKeyHash
     DisposableEffect(page,id) { onDispose {page?.lists?.remove(id)} }
+    // 页面级竖向列表统一在这里上报滚动，壳层据此决定右上角的渐隐要不要浮现。
+    com.applemusicktv.ui.components.TrackTopScroll(state)
     LazyColumn(modifier,state,contentPadding,reverseLayout,verticalArrangement,horizontalAlignment,userScrollEnabled=userScrollEnabled) {
         ReturnListScope(this,page,id,path,state).content()
     }

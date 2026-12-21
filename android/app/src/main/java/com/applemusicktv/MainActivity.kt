@@ -47,6 +47,7 @@ class MainActivity : ComponentActivity() {
         }
         com.applemusicktv.ui.theme.AppPalette.load(applicationContext)
         com.applemusicktv.ui.theme.AppPalette.loadNightDim(applicationContext)
+        com.applemusicktv.ui.theme.AppPalette.loadShowClock(applicationContext)
         setContent {
             com.applemusicktv.ui.components.LargeScreenGate(onAccessChanged = ::updateWindowAccess) {
                 com.applemusicktv.ui.components.StartupHost { ready ->

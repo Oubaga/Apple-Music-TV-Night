@@ -79,12 +79,17 @@ fun DevMenuScreen(
     val scrollState = rememberScrollState()
     val returning = com.applemusicktv.ui.navigation.LocalNavigationReturn.current?.restoring == true
     LaunchedEffect(tabBarFocused, returning) { if (tabBarFocused && !returning) scrollState.animateScrollTo(0) }
+    // 设置页是 Column + verticalScroll（不是 LazyColumn），单独上报一次滚动信号。
+    com.applemusicktv.ui.components.TrackTopScroll(scrollState)
+
+    // 右上角时钟的占位：左右同时加宽，保证画面左右边距一致，不会右边宽、左边窄。
+    val clockSafe = if (com.applemusicktv.ui.theme.AppPalette.showClock) 96.dp else 0.dp
 
     Box(modifier.fillMaxSize().background(com.applemusicktv.ui.theme.AppPalette.adaptive(Color(0xFFFFFFFF), Color(0xFF101012)))) {
         Column(
             modifier = Modifier.align(Alignment.TopCenter).fillMaxHeight()
                 .fillMaxWidth().verticalScroll(scrollState)
-                .padding(start = pageHorizontalInset, end = pageHorizontalInset, top = 100.dp, bottom = 48.dp),
+                .padding(start = pageHorizontalInset + clockSafe, end = pageHorizontalInset + clockSafe, top = 100.dp, bottom = 48.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -543,6 +548,14 @@ internal fun AppearanceSettingsSection() {
             tx("选择应用界面的显示模式", "Choose the app appearance"),
             { com.applemusicktv.ui.theme.AppPalette.setDark(ctx, !com.applemusicktv.ui.theme.AppPalette.isDark) },
             { com.applemusicktv.ui.theme.AppPalette.setDark(ctx, !com.applemusicktv.ui.theme.AppPalette.isDark) })
+        SettingDivider()
+        // 全局开关：关掉后壳层不再画时间，设置页也不再为它预留安全边距。
+        Toggle(tx("顶部时钟", "Top clock"), com.applemusicktv.ui.theme.AppPalette.showClock,
+            tx("右上角常驻显示 24 小时时间，播放、搜索、浏览都显示，全屏播放时也在",
+                "24-hour clock pinned to the top-right corner, on every page including the player")) {
+            com.applemusicktv.ui.theme.AppPalette.setShowClock(
+                ctx, !com.applemusicktv.ui.theme.AppPalette.showClock)
+        }
         // 档位按“亮度”命名：高 = 最亮（压暗最少），低 = 最暗。内部 nightDim 越大越暗，所以两者相反。
         val maxDim = com.applemusicktv.ui.theme.AppPalette.MAX_NIGHT_DIM
         val dim = com.applemusicktv.ui.theme.AppPalette.nightDim
