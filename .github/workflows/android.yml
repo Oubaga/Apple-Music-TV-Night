@@ -35,8 +35,12 @@ jobs:
       # 所以钉死仓库里那张原证书：把 PKCS12 转成 JKS（别名固定为 androiddebugkey）交给 Gradle。
       - name: Prepare pinned signing key
         run: |
+          KS="android/signing/debug.keystore"
+          SRC_ALIAS=$(keytool -list -keystore "$KS" -storetype PKCS12 -storepass android \
+            | grep 'PrivateKeyEntry' | sed 's/,[^,]*PrivateKeyEntry.*//' | sed 's/^ *//')
+          echo "source alias: [$SRC_ALIAS]"
           keytool -importkeystore -noprompt \
-            -srckeystore android/signing/debug.keystore -srcstoretype PKCS12 -srcstorepass android \
+            -srckeystore "$KS" -srcstoretype PKCS12 -srcstorepass android -srcalias "$SRC_ALIAS" \
             -destkeystore "$RUNNER_TEMP/pinned.jks" -deststoretype JKS \
             -deststorepass android -destkeypass android -destalias androiddebugkey
           echo "AMTV_KEYSTORE=$RUNNER_TEMP/pinned.jks" >> "$GITHUB_ENV"
