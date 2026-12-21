@@ -83,7 +83,8 @@ fun DevMenuScreen(
     com.applemusicktv.ui.components.TrackTopScroll(scrollState)
 
     // 右上角时钟的占位：左右同时加宽，保证画面左右边距一致，不会右边宽、左边窄。
-    val clockSafe = if (com.applemusicktv.ui.theme.AppPalette.showClock) 96.dp else 0.dp
+    // 固定 96dp、不跟随开关：否则一关时钟整页宽度就跳一下，看着像界面在抖。
+    val clockSafe = 96.dp
 
     Box(modifier.fillMaxSize().background(com.applemusicktv.ui.theme.AppPalette.adaptive(Color(0xFFFFFFFF), Color(0xFF101012)))) {
         Column(

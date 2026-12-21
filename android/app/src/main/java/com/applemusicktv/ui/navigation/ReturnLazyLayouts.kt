@@ -15,15 +15,17 @@ private class ReturnListScope(
     private val path: List<ReturnStep>, private val state: LazyListState,
 ) : LazyListScope by delegate {
     private val keys=mutableListOf<String>()
-    private fun update() { page?.lists?.set(id,ReturnList(keys.toList(),{ state.layoutInfo.visibleItemsInfo.map {it.index}.toSet() },{state.scrollToItem(it)})) }
+    /** 整段 content 求值完只发布一次。以前每加一个条目就复制一次已经增长的 key 列表，
+     *  200 个卡片就是几万次分配，每次重建/返回都会触发一轮 GC——长列表因此发涩。 */
+    fun publish() { page?.lists?.set(id,ReturnList(keys.toList(),{ state.layoutInfo.visibleItemsInfo.map {it.index}.toSet() },{state.scrollToItem(it)})) }
     override fun item(key: Any?, contentType: Any?, content: @Composable LazyItemScope.() -> Unit) {
-        val index=keys.size;val identity=itemIdentity(key,index);keys+=identity;update()
+        val index=keys.size;val identity=itemIdentity(key,index);keys+=identity
         delegate.item(key,contentType) {
             CompositionLocalProvider(LocalReturnPath provides this@ReturnListScope.path+ReturnStep(this@ReturnListScope.id,identity,index)) { content() }
         }
     }
     override fun items(count: Int, key: ((Int) -> Any)?, contentType: (Int) -> Any?, itemContent: @Composable LazyItemScope.(Int) -> Unit) {
-        val start=keys.size;val identities=(0 until count).map { itemIdentity(key?.invoke(it),start+it) };keys+=identities;update()
+        val start=keys.size;val identities=(0 until count).map { itemIdentity(key?.invoke(it),start+it) };keys+=identities
         delegate.items(count,key,contentType) { index ->
             CompositionLocalProvider(LocalReturnPath provides this@ReturnListScope.path+ReturnStep(this@ReturnListScope.id,identities[index],start+index)) { itemContent(index) }
         }
@@ -43,7 +45,9 @@ internal fun ReturnLazyColumn(
     // 页面级竖向列表统一在这里上报滚动，壳层据此决定右上角的渐隐要不要浮现。
     com.applemusicktv.ui.components.TrackTopScroll(state)
     LazyColumn(modifier,state,contentPadding,reverseLayout,verticalArrangement,horizontalAlignment,userScrollEnabled=userScrollEnabled) {
-        ReturnListScope(this,page,id,path,state).content()
+        val scope=ReturnListScope(this,page,id,path,state)
+        scope.content()
+        scope.publish()
     }
 }
 @Composable
@@ -57,7 +61,9 @@ internal fun ReturnLazyRow(
     val page=LocalReturnPage.current;val path=LocalReturnPath.current;val id=currentCompositeKeyHash
     DisposableEffect(page,id) { onDispose {page?.lists?.remove(id)} }
     LazyRow(modifier,state,contentPadding,reverseLayout,horizontalArrangement,verticalAlignment,userScrollEnabled=userScrollEnabled) {
-        ReturnListScope(this,page,id,path,state).content()
+        val scope=ReturnListScope(this,page,id,path,state)
+        scope.content()
+        scope.publish()
     }
 }
 internal class ReturnGridScope(
@@ -65,13 +71,14 @@ internal class ReturnGridScope(
     private val path: List<ReturnStep>, private val state: LazyGridState,
 ) {
     private val keys=mutableListOf<String>()
-    private fun update() { page?.lists?.set(id,ReturnList(keys.toList(),{state.layoutInfo.visibleItemsInfo.map {it.index}.toSet()},{state.scrollToItem(it)})) }
+    /** 同 [ReturnListScope]：整段求值完发布一次，避免每个条目都复制不断变长的 key 列表。 */
+    fun publish() { page?.lists?.set(id,ReturnList(keys.toList(),{state.layoutInfo.visibleItemsInfo.map {it.index}.toSet()},{state.scrollToItem(it)})) }
     fun item(key: Any? = null, span: (LazyGridItemSpanScope.() -> GridItemSpan)? = null, contentType: Any? = null, content: @Composable LazyGridItemScope.() -> Unit) {
-        val index=keys.size;val identity=itemIdentity(key,index);keys+=identity;update()
+        val index=keys.size;val identity=itemIdentity(key,index);keys+=identity
         delegate.item(key,span,contentType) { CompositionLocalProvider(LocalReturnPath provides this@ReturnGridScope.path+ReturnStep(this@ReturnGridScope.id,identity,index)) { content() } }
     }
     fun items(count: Int,key: ((Int) -> Any)? = null,span: (LazyGridItemSpanScope.(Int) -> GridItemSpan)? = null,contentType: (Int) -> Any? = { null },itemContent: @Composable LazyGridItemScope.(Int) -> Unit) {
-        val start=keys.size;val identities=(0 until count).map {itemIdentity(key?.invoke(it),start+it)};keys+=identities;update()
+        val start=keys.size;val identities=(0 until count).map {itemIdentity(key?.invoke(it),start+it)};keys+=identities
         delegate.items(count,key,span,contentType) { index -> CompositionLocalProvider(LocalReturnPath provides this@ReturnGridScope.path+ReturnStep(this@ReturnGridScope.id,identities[index],start+index)) { itemContent(index) } }
     }
 }
@@ -86,7 +93,9 @@ internal fun ReturnLazyVerticalGrid(
     val page=LocalReturnPage.current;val path=LocalReturnPath.current;val id=currentCompositeKeyHash
     DisposableEffect(page,id) { onDispose {page?.lists?.remove(id)} }
     LazyVerticalGrid(columns,modifier,state,contentPadding,reverseLayout,verticalArrangement,horizontalArrangement,userScrollEnabled=userScrollEnabled) {
-        ReturnGridScope(this,page,id,path,state).content()
+        val scope=ReturnGridScope(this,page,id,path,state)
+        scope.content()
+        scope.publish()
     }
 }
 
