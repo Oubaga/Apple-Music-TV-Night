@@ -33,6 +33,8 @@ jobs:
 
       - name: Build release APK
         working-directory: android
+        env:
+          MAVEN_MIRRORS: off
         run: |
           chmod +x gradlew
           ./gradlew :app:assembleRelease --no-daemon --stacktrace
