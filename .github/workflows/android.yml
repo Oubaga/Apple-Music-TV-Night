@@ -24,7 +24,12 @@ jobs:
           java-version: '17'
           cache: gradle
 
-      - uses: android-actions/setup-android@v3
+      # ubuntu-latest 自带 Android SDK（ANDROID_HOME 已设、许可已接受），
+      # 不再用 android-actions/setup-android：它的 sdkmanager 版本与镜像不兼容，会在接受许可时失败。
+      - name: Show SDK
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          ls "$ANDROID_HOME/platforms" | tail -5
 
       - name: Build release APK
         working-directory: android
