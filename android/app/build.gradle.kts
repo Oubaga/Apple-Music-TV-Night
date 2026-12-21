@@ -47,6 +47,23 @@ android {
         buildConfigField("String", "GIT_SHA", "\"$gitSha\"")
     }
 
+    // 固定签名：沿用 v3.x 本地编译时用的那张 debug 证书（仓库内 signing/debug.keystore）。
+    // 云编译机器每次都会生成新的 debug 密钥，签出来的包和已装版本证书不一致，
+    // 电视端就会报「安装失败 -1」(INSTALL_FAILED_UPDATE_INCOMPATIBLE)。所以这里钉死一张证书。
+    // CI 上由 keytool 先把 PKCS12 转成 JKS，再用 AMTV_KEYSTORE 指过来；本地编译直接读 PKCS12。
+    val pinnedKeystore = System.getenv("AMTV_KEYSTORE")?.let { file(it) } ?: rootProject.file("signing/debug.keystore")
+    signingConfigs {
+        if (pinnedKeystore.exists()) {
+            create("pinned") {
+                storeFile = pinnedKeystore
+                storeType = if (pinnedKeystore.extension == "jks") "JKS" else "PKCS12"
+                storePassword = System.getenv("AMTV_KEYSTORE_PASS") ?: "android"
+                keyAlias = System.getenv("AMTV_KEY_ALIAS") ?: "androiddebugkey"
+                keyPassword = System.getenv("AMTV_KEY_PASS") ?: "android"
+            }
+        }
+    }
+
     buildTypes {
         getByName("release") {
             isDebuggable = false
@@ -54,7 +71,7 @@ android {
             isShrinkResources = true
             // Continue the installed candidate's certificate so adb install -r preserves data.
             // The build type and debuggable flag remain Release regardless of the key's name.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("pinned") ?: signingConfigs.getByName("debug")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }

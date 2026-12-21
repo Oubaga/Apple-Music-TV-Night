@@ -31,6 +31,18 @@ jobs:
           echo "ANDROID_HOME=$ANDROID_HOME"
           ls "$ANDROID_HOME/platforms" | tail -5
 
+      # 云编译机器的 debug 密钥每次都是新的，签出来和已装版本证书不同 → 电视上「安装失败 -1」。
+      # 所以钉死仓库里那张原证书：把 PKCS12 转成 JKS（别名固定为 androiddebugkey）交给 Gradle。
+      - name: Prepare pinned signing key
+        run: |
+          keytool -importkeystore -noprompt \
+            -srckeystore android/signing/debug.keystore -srcstoretype PKCS12 -srcstorepass android \
+            -destkeystore "$RUNNER_TEMP/pinned.jks" -deststoretype JKS \
+            -deststorepass android -destkeypass android -destalias androiddebugkey
+          echo "AMTV_KEYSTORE=$RUNNER_TEMP/pinned.jks" >> "$GITHUB_ENV"
+          echo "AMTV_KEY_ALIAS=androiddebugkey" >> "$GITHUB_ENV"
+          keytool -list -v -keystore "$RUNNER_TEMP/pinned.jks" -storepass android | grep -E "Alias name|SHA256" || true
+
       - name: Build release APK
         working-directory: android
         env:
