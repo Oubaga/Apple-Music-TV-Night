@@ -37,7 +37,7 @@ jobs:
         run: |
           KS="android/signing/debug.keystore"
           SRC_ALIAS=$(keytool -list -keystore "$KS" -storetype PKCS12 -storepass android \
-            | grep 'PrivateKeyEntry' | sed 's/,[^,]*PrivateKeyEntry.*//' | sed 's/^ *//')
+            | grep 'PrivateKeyEntry' | sed 's/^ *//' | cut -d, -f1)
           echo "source alias: [$SRC_ALIAS]"
           keytool -importkeystore -noprompt \
             -srckeystore "$KS" -srcstoretype PKCS12 -srcstorepass android -srcalias "$SRC_ALIAS" \
